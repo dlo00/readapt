@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ReAdapt",
+  "version": "0.1.0",
+  "description": "A reading overlay that adapts to whether you are skimming or reading closely, using only scrolling and time.",
+  "action": { "default_title": "Turn ReAdapt on or off", "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" } },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "permissions": ["activeTab", "scripting"],
+  "background": { "service_worker": "background.js" }
+}

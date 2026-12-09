@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReAdapt Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ReAdapt. VOICE: calm, bookish, a reading app that gets out of the way
+   IDEA: a printed page with a highlighter and a margin ruler that remember how you read
+   PICTURE: the reader itself; the right-edge reading trail is the signature mark
+   COLOUR and TYPE: white paper, ink, highlighter yellow, deep blue for close reading; Literata body, Source Sans UI
+   LAYOUT: sticky status bar, one 660px column, trail fixed on the right edge, recap at the end */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16181d);--ink:light-dark(#1b1d22,#e7e8ea);--soft:light-dark(#62666f,#9da2ab);
+--line:light-dark(#e3e4e7,#2c2f36);--panel:light-dark(#f5f6f8,#1e2128);
+--blue:light-dark(#2343b0,#8aa6ff);--hl:255 214 10;--hla:.6;
+--amber:#f2b705;--unread:light-dark(#dcdee2,#353943)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--hl:255 205 40;--hla:.3}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--hl:255 205 40;--hla:.3}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 Literata,Georgia,serif;overflow-x:clip}
+button{font:600 15px/1 "Source Sans 3",system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ui{font-family:"Source Sans 3",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:980px;margin:auto;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.brand{font-weight:700;font-size:16px;margin-right:auto}
+.pill{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:99px;background:var(--panel);font-size:15px;min-height:40px;transition:background .4s}
+.pill b{min-width:96px}
+.meter{width:70px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--amber);transition:width .25s}
+.pill.skim{background:rgb(var(--hl)/.28)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--ink);padding:0 12px;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:0 12px;min-height:40px}
+main{max-width:660px;margin:auto;padding:28px max(5vw,18px) 120px;padding-right:max(5vw,34px)}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.08;margin:.4em 0 .2em;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;margin:1.8em 0 .5em}
+.dek{color:var(--soft);font-size:18px;margin:0 0 1.5em}
+.card{background:var(--panel);border-radius:14px;padding:18px 20px;margin:0 0 28px}
+.card h3{margin:0 0 6px;font:700 17px/1.3 "Source Sans 3",sans-serif}
+.card p{margin:0 0 12px}
+.card .ui{font-size:15px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pri{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:0 18px;min-height:44px}
+:root[data-theme=dark] .pri{color:#10131a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pri{color:#10131a}}
+#calText{display:none}
+article p{margin:0 0 1em;transition:color .3s}
+.n{color:rgb(from var(--ink) r g b / calc(1 - var(--k,0)*.45));transition:color .4s}
+.key{background:rgb(var(--hl)/calc(var(--k,0)*var(--hla)));border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:0 2px;margin:0 -2px;transition:background .4s}
+.term{all:unset;cursor:pointer;border-bottom:2px dotted rgb(from var(--blue) r g b / calc(var(--c,0)));transition:border-color .4s}
+.term:focus-visible{outline:2px solid var(--blue)}
+.def{font:15px/1.5 "Source Sans 3",sans-serif;background:var(--panel);border-left:3px solid var(--blue);padding:10px 14px;border-radius:0 8px 8px 0;margin:-.4em 0 1em}
+.flash{animation:fl 1.6s}
+@keyframes fl{0%,40%{background:rgb(var(--hl)/.35)}100%{background:transparent}}
+#trail{position:fixed;right:6px;top:70px;bottom:14px;width:16px;border-radius:8px;overflow:hidden;background:var(--unread);cursor:pointer}
+#trail i{position:absolute;left:0;right:0;background:var(--unread);border-bottom:1px solid var(--bg)}
+#trail i.read{background:var(--blue)}#trail i.part{background:color-mix(in srgb,var(--blue) 45%,var(--amber))}#trail i.skim{background:var(--amber)}
+#view{position:absolute;left:-1px;right:-1px;border:2px solid var(--ink);border-radius:6px;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+#recap{display:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 16px}
+.stats div{background:var(--bg);border-radius:10px;padding:10px 12px;font:14px/1.3 "Source Sans 3",sans-serif;color:var(--soft)}
+.stats b{display:block;font-size:26px;color:var(--ink)}
+.rev{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font:16px/1.4 "Source Sans 3",sans-serif}
+#dbg{position:fixed;left:12px;bottom:12px;z-index:6;width:min(300px,calc(100vw - 50px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:14px/1.5 "Source Sans 3",sans-serif;display:none;box-shadow:0 6px 24px rgb(0 0 0/.15)}
+#dbg dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0 0 10px}#dbg dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#dbg textarea{width:100%;height:90px;font:12px monospace;margin-top:8px;display:none}
+.inp{display:block;width:100%;font:16px/1.5 "Source Sans 3",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:4px 0 10px}
+.inp:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+textarea.inp{resize:vertical;min-height:140px}
+.def a{color:var(--blue)}
+.lab{font-size:13px;color:var(--soft);margin-right:-10px}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.goals button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 12px;text-align:left;font-weight:600;line-height:1.25}
+.goals button[aria-checked=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);color:var(--blue)}
+body.z1 .n,body.z1 .def,body.z2 article p,body.z2 .def{display:none}
+body.z1 p.open .n{display:inline}
+body.z1 .key{background:rgb(var(--hl)/var(--hla))}
+body.z1 article p{cursor:pointer}
+body.z1 article p:not(.open)::after{content:" + full paragraph";font:600 13px "Source Sans 3",sans-serif;color:var(--blue);white-space:nowrap}
+body.z1 article p.nokey{display:none}
+body.z2 article h2{cursor:pointer;margin:.7em 0;font-size:21px}
+body.z2 article h2::after{content:" \2192";color:var(--blue)}
+#toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,20px);z-index:7;width:min(460px,calc(100vw - 40px));background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;font:16px/1.4 "Source Sans 3",sans-serif;box-shadow:0 10px 30px rgb(0 0 0/.25);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast .row{margin-top:10px}
+#toast button{min-height:40px;border-radius:9px;padding:0 14px;border:1px solid currentColor;background:none;color:inherit}
+#toast button:first-child{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+@media(max-width:600px){.goals{grid-template-columns:minmax(0,1fr)}.lab{display:none}}
+.note{font:13px/1.4 "Source Sans 3",sans-serif;color:var(--soft)}
+@media(max-width:600px){.pill b{min-width:0}.meter{width:44px}.brand{width:100%}#trail{width:10px;right:3px}body{font-size:16.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar ui">
+  <div class="brand">ReAdapt</div>
+  <div class="pill" id="pill" role="status" aria-live="polite"><b id="modeLbl">Reading closely</b><span class="meter" aria-hidden="true"><i id="meter"></i></span></div>
+  <span class="lab">Adapt</span><div class="seg" role="group" aria-label="Adaptation mode">
+    <button data-o="auto" aria-pressed="true">Auto</button><button data-o="skim" aria-pressed="false">Skim</button><button data-o="close" aria-pressed="false">Close</button>
+  </div>
+  <span class="lab">View</span><div class="seg" id="zoom" role="group" aria-label="Zoom level">
+    <button data-z="0" aria-pressed="true">Full</button><button data-z="1" aria-pressed="false">Key points</button><button data-z="2" aria-pressed="false">Outline</button>
+  </div>
+  <button class="ghost" id="dbgBtn" aria-expanded="false">Data</button>
+</div></header>
+
+<nav id="trail" aria-label="Reading trail: tap to jump"><div id="view"></div></nav>
+
+<main>
+  <section class="card" id="goalCard">
+    <h3>1. What are you reading for?</h3>
+    <p class="ui">ReAdapt uses your goal to decide when to step in. You can change it any time.</p>
+    <div class="goals" role="radiogroup" aria-label="Reading goal">
+      <button role="radio" aria-checked="false" data-g="find">Find something specific</button>
+      <button role="radio" aria-checked="false" data-g="study">Study it closely</button>
+      <button role="radio" aria-checked="false" data-g="gist">Get the gist</button>
+      <button role="radio" aria-checked="false" data-g="browse">Just browsing</button>
+    </div>
+    <p class="note" id="goalOut" style="margin:10px 0 0">No goal set. ReAdapt will only adapt the highlights.</p>
+  </section>
+
+  <section class="card" id="cal">
+    <h3>2. Calibrate your reading speed</h3>
+    <p class="ui">Tap Start, read the short passage at your normal pace, then tap Done. The reader uses this to tell skimming from close reading. You can skip it and use the default (230 words per minute).</p>
+    <p id="calText">Maya kept a small notebook by the window of her apartment. Each morning she wrote down the weather, the first bird she heard, and one thing she wanted to finish before dinner. Most days the list was ordinary: return a library book, call her brother, fix the loose hinge on the cupboard. After a year she read the notebook from the beginning. The birds changed with the seasons, the weather repeated itself, and the hinge was still loose. What surprised her most was how many small things she had actually done, one quiet morning at a time.</p>
+    <div class="row"><button class="pri" id="calGo">Start</button><button class="ghost" id="calSkip">Skip</button><span class="note" id="calOut">Baseline: 230 wpm (default)</span></div>
+  </section>
+
+  <section class="card" id="own">
+    <h3>3. Or read your own text</h3>
+    <p class="ui">Paste an article (plain text works best; leave a blank line between paragraphs). Key sentences and difficult words are picked automatically, in your browser.</p>
+    <label class="ui note" for="srcTitle">Title (optional)</label>
+    <input id="srcTitle" class="inp" autocomplete="off">
+    <label class="ui note" for="src">Article text</label>
+    <textarea id="src" class="inp" rows="6"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" id="useSrc">Use this text</button><button class="ghost" id="useSample">Back to sample article</button><span class="note" id="srcOut" aria-live="polite"></span></div>
+  </section>
+
+  <h1 id="title">The Heat Island Under Your Feet</h1>
+  <p class="dek" id="dek">Why cities run hotter than the countryside around them, and what they can do about it.</p>
+  <div class="legend ui" aria-hidden="true"><span style="--c:var(--blue)">Read closely</span><span style="--c:color-mix(in srgb,var(--blue) 45%,var(--amber))">Partly read</span><span style="--c:var(--amber)">Skimmed</span><span style="--c:var(--unread)">Not yet seen</span></div>
+  <article id="art"></article>
+
+  <div class="row" style="margin-top:2em"><button class="pri" id="finish">Finish reading</button></div>
+  <section class="card" id="recap" style="margin-top:20px" aria-live="polite"></section>
+  <p class="note">Prototype with sample text written for testing. The rail on the right shows how you read each paragraph. View switches between full text, key points and an outline. The Data button shows the detector's live numbers.</p>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<aside id="dbg"><strong>Detector</strong>
+  <dl><dt>Baseline</dt><dd id="dB"></dd><dt>Live speed</dt><dd id="dW"></dd><dt>Skim intensity</dt><dd id="dI"></dd><dt>Mode</dt><dd id="dM"></dd><dt>In reading zone</dt><dd id="dZ"></dd><dt>Mode switches</dt><dd id="dS"></dd></dl>
+  <div class="row"><button class="ghost" id="copy">Copy session log</button><button class="ghost" id="reset">Reset</button></div>
+  <textarea id="logBox" aria-label="Session log" readonly></textarea>
+</aside>
+
+<script>
+{
+const DEFS={
+ "albedo":"How much sunlight a surface reflects. Fresh snow has a high albedo; asphalt has a low one.",
+ "impervious surfaces":"Ground that water cannot soak into, such as roads, roofs and parking lots.",
+ "evapotranspiration":"Water leaving the ground and plants as vapor. Turning water into vapor uses heat, which cools the air.",
+ "thermal mass":"A material's ability to store heat and release it slowly, the way a brick wall stays warm after sunset.",
+ "anthropogenic heat":"Heat released by human activity: engines, air conditioners, factories and even our bodies.",
+ "canopy":"The layer of leaves and branches formed by tree crowns, seen from above."};
+const ART=[
+ {h:"A warm island in a cool sea",p:[
+  "On a still summer evening, a thermometer downtown can read several degrees higher than one in the fields an hour's drive away. [[Scientists call this pattern an urban heat island: a pocket of warmth that sits over a city like an island in a cooler sea.]] It is not caused by one thing, but by many small changes that add up.",
+  "The effect is often strongest at night, not at noon. [[Cities hold on to the day's heat and give it back slowly after dark, so the evening never fully cools down.]] For people without air conditioning, those warm nights matter more than the afternoon peak."]},
+ {h:"Dark surfaces drink sunlight",p:[
+  "Every surface either reflects sunlight or absorbs it. A measure called {{albedo}} describes how much is bounced back. [[Rooftops, roads and parking lots are mostly dark, so they absorb most of the light that reaches them and turn it into heat.]]",
+  "On a sunny afternoon, black asphalt can become hot enough to hurt bare feet while the grass beside it stays comfortable. [[Multiply that difference across thousands of streets and roofs, and a whole city begins to warm the air above it.]]"]},
+ {h:"Where the water went",p:[
+  "In the countryside, rain soaks into soil and is pulled up by roots. Plants later release that water into the air through their leaves. [[This process, {{evapotranspiration}}, works like sweat: turning water into vapor uses energy, and that energy comes from heat in the surroundings.]]",
+  "[[Cities replace soil with {{impervious surfaces}}, so rain runs into drains instead of staying where it fell.]] With less water left to evaporate, the land loses one of its natural ways of cooling, and more of the sun's energy goes into warming the ground and air."]},
+ {h:"Stone that remembers the day",p:[
+  "Concrete, brick and stone are dense materials with high {{thermal mass}}. They warm slowly during the day and cool slowly at night. [[A city built from these materials acts like a giant storage heater, soaking up warmth by day and releasing it long after sunset.]]",
+  "Tall buildings add a second problem. Narrow streets between them trap heat and block the wind that might carry it away. [[The deeper and narrower a street canyon, the harder it is for the day's heat to escape into the night sky.]]"]},
+ {h:"Engines, air conditioners and us",p:[
+  "Cities also make heat directly. Cars, buses, factories and the machines that cool our buildings all release warmth into the street. [[Scientists group these sources together as {{anthropogenic heat}}, meaning heat produced by human activity.]]",
+  "Air conditioning creates a feedback loop. Each unit cools a room by pumping heat outside, which warms the street a little more. [[Hotter streets make people run their air conditioners harder, which pushes even more heat outdoors.]]"]},
+ {h:"Who feels it most",p:[
+  "The heat island is not spread evenly. Neighborhoods with fewer trees, more pavement and older housing often run hotter than leafy areas only a short walk away. [[In many cities, the hottest blocks are also the ones where residents have the fewest resources to cope with heat.]]",
+  "Extreme heat is dangerous for older adults, young children, outdoor workers and people with certain health conditions. [[Because the city keeps warming after dark, the body gets less chance to recover overnight, which is when heat becomes most harmful.]]"]},
+ {h:"Cooling a city on purpose",p:[
+  "The same science points to solutions. Light-colored or reflective roofs bounce more sunlight back into the sky. [[Painting surfaces lighter is one of the cheapest ways to raise a city's albedo and lower the temperature of buildings beneath.]]",
+  "Trees may be the most powerful tool. A full {{canopy}} shades streets and walls, and the leaves cool the air through evaporation. [[Planting trees, adding parks and letting rain soak back into the ground all restore what the city took away: shade, water and a chance to cool down at night.]]"]}];
+
+const $=s=>document.querySelector(s), art=$('#art'), root=document.documentElement;
+const wc=t=>t.replace(/\[\[|\]\]|\{\{|\}\}/g,'').trim().split(/\s+/).length;
+const diff=t=>{const c=t.replace(/\[\[|\]\]|\{\{|\}\}/g,''),w=c.split(/\s+/),s=c.split(/[.!?]+\s/).length,aw=c.replace(/[^a-z]/gi,'').length/w.length;return Math.min(1.35,Math.max(.85,.8+(aw-4.5)*.15+(w.length/s-15)*.01))};
+const fmt=t=>t.replace(/\{\{(.+?)\}\}/g,(m,x)=>`<button class="term" data-t="${x.toLowerCase()}">${x}</button>`)
+  .split(/(\[\[.+?\]\])/).map(x=>x.startsWith('[[')?`<span class="key">${x.slice(2,-2)}</span>`:`<span class="n">${x}</span>`).join('');
+let P=[],els=[],DATA=ART,SRC='sample',segs=[],ready=false,zoom=0,goal=null,nudged=new Set(),skimFor=0,lastToast=-1e9,toastTimer=0;
+const GOALS={find:{label:'Find something specific',zoomAt:.55,nudge:false,note:'ReAdapt will offer the Key points view as soon as you start skimming.'},
+ study:{label:'Study it closely',zoomAt:null,nudge:true,note:'ReAdapt will point out sections you skim, so you can go back.'},
+ gist:{label:'Get the gist',zoomAt:.55,nudge:false,note:'ReAdapt will offer the Key points view as soon as you start skimming.'},
+ browse:{label:'Just browsing',zoomAt:.85,nudge:false,note:'ReAdapt will stay quiet and only adjust the highlights.'}};
+const plain=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent};
+const toast=(msg,acts)=>{const t=$('#toast');t.textContent='';const m=document.createElement('div');m.textContent=msg;const r=document.createElement('div');r.className='row';
+  acts.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{hideToast();f&&f()};r.append(b)});t.append(m,r);t.classList.add('on');lastToast=Date.now();clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,12000)};
+const hideToast=()=>$('#toast').classList.remove('on');
+function anchorPara(){let best=-1,bd=1e9;els.forEach((e,i)=>{const r=e.getBoundingClientRect();if(!r.height)return;const d=Math.abs(r.top+r.height/2-innerHeight*.45);if(d<bd){bd=d;best=i}});return best}
+function setZoom(z,src){if(!ready&&src!=='init')return;const a=anchorPara();zoom=z;document.body.className='z'+z;
+  document.querySelectorAll('#zoom button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));
+  if(z!==1)els.forEach(e=>e.classList.remove('open'));
+  if(a>=0&&src!=='load'){const t=z===2?art.querySelectorAll('h2')[P[a].sec]:els[a];if(t&&t.getClientRects().length)t.scrollIntoView({block:'center'})}
+  if(src)log('zoom',z+' ('+src+')')}
+function jump(i){if(zoom!==0)setZoom(0,'jump');const p=els[i];p.scrollIntoView({behavior:'smooth',block:'center'});p.classList.remove('flash');void p.offsetWidth;p.classList.add('flash')}
+
+let base=230, over='auto', k=0, live=0, mode='close', switches=[], lastInput=Date.now(), inZone=new Set(), t0=Date.now(), samples=[];
+try{const b=+localStorage.getItem('ar-wpm');if(b>0){base=b;$('#calOut').textContent=`Baseline: ${b} wpm (saved)`}}catch(e){}
+
+// calibration
+let calStart=0;
+$('#calGo').onclick=()=>{const b=$('#calGo');if(!calStart){calStart=Date.now();$('#calText').style.display='block';b.textContent='Done';}else{
+  const min=(Date.now()-calStart)/60000;base=Math.round(Math.min(500,Math.max(120,wc($('#calText').textContent)/min)));
+  try{localStorage.setItem('ar-wpm',base)}catch(e){}
+  $('#calText').style.display='none';b.textContent='Recalibrate';calStart=0;$('#calOut').textContent=`Baseline: ${base} wpm (measured)`;}};
+$('#calSkip').onclick=()=>{$('#cal').style.display='none';layout()};
+
+// override
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{over=b.dataset.o;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));log('override',over)});
+
+// definitions
+art.addEventListener('click',e=>{const t=e.target.closest('.term');if(!t)return;const p=t.closest('p'),n=p.nextElementSibling;
+  if(n&&n.classList.contains('def')&&n.dataset.t===t.dataset.t){n.remove();return}
+  if(n&&n.classList.contains('def'))n.remove();
+  const d=document.createElement('div');d.className='def';d.dataset.t=t.dataset.t;
+  if(DEFS[t.dataset.t])d.textContent=`${t.textContent}: ${DEFS[t.dataset.t]}`;
+  else{const b=document.createElement('b');b.textContent=t.textContent;const a=document.createElement('a');a.href='https://www.merriam-webster.com/dictionary/'+encodeURIComponent(t.dataset.t);a.target='_blank';a.rel='noopener';a.textContent='Look it up in the dictionary';d.append(b,' flagged as a difficult word. ',a)}p.after(d);log('definition',t.dataset.t);layout()});
+
+// reading zone: middle band of the viewport
+const zoneObs=new IntersectionObserver(es=>es.forEach(e=>{const i=+e.target.dataset.i;if(e.isIntersecting){inZone.add(i);P[i].seen=true}else inZone.delete(i)}),{rootMargin:'-30% 0px -35% 0px'});
+function render(data,title,dek,src){
+  zoneObs.disconnect();inZone.clear();P=[];DATA=data;SRC=src;
+  $('#title').textContent=title;$('#dek').textContent=dek;
+  art.innerHTML=data.map((s,si)=>(s.h?`<h2>${s.h}</h2>`:'')+s.p.map(t=>{const i=P.length;P.push({sec:si,words:wc(t),diff:diff(t),dwell:0,seen:false});return `<p id="p${i}" data-i="${i}"${t.includes('[[')?'':' class="nokey"'}>${fmt(t)}</p>`}).join('')).join('');
+  els=P.map((_,i)=>$('#p'+i));els.forEach(e=>zoneObs.observe(e));
+  switches=[];t0=Date.now();k=0;nudged.clear();$('#recap').style.display='none';if(ready){setZoom(0,'load');layout()}}
+
+// ---- automatic analysis of pasted text ----
+const STOP=new Set("a about above after again against all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours one two may might must many much like even new well way said says".split(' '));
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/\[\[|\]\]|\{\{|\}\}/g,'');
+const sents=t=>t.match(/[^.!?]+(?:[.!?]+["”’)\]]*|$)\s*/g)?.map(x=>x.trim()).filter(Boolean)||[t];
+const toks=t=>(t.toLowerCase().match(/[a-z][a-z'’-]+/g)||[]).filter(w=>!STOP.has(w)&&w.length>2);
+function analyze(raw){
+  const lines=raw.replace(/\r/g,'').split(/\n\s*\n/).map(x=>x.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean);
+  let blocks=lines.length>1?lines:raw.split(/\n/).map(x=>x.trim()).filter(Boolean);
+  const isHead=b=>b.length<90&&!/[.!?:;,"”]$/.test(b)&&b.split(/\s+/).length<=12;
+  const freq={};blocks.forEach(b=>toks(b).forEach(w=>freq[w]=(freq[w]||0)+1));
+  const max=Math.max(1,...Object.values(freq));
+  // difficult words: long, not capitalised in text, rarely repeated; up to 10, first use only
+  const COMMON=new Set('responsible information development environment government international understanding relationship communication opportunity technology particularly significant organization community everything themselves themselves especially experiences individual individuals incredibly successful additional interesting management performance professional application applications traditional temperature temperatures neighborhood neighborhoods conversation independent immediately completely ultimately approximately unfortunately necessarily increasingly something sometimes throughout afterwards definitely difference differences eventually population universities university'.split(' '));
+  const cand=Object.keys(freq).filter(w=>w.length>=11&&!COMMON.has(w)&&!/['’-]/.test(w)).sort((a,b)=>b.length-a.length).slice(0,10);
+  const used=new Set();
+  const secs=[];let cur=null,count=0;
+  for(const b of blocks){
+    if(isHead(b)&&blocks.length>2){cur={h:esc(b),p:[]};secs.push(cur);continue}
+    if(!cur||(!secs.some(s=>s.h)&&count%3===0)){cur={h:secs.some(s=>s.h)?'':`Part ${secs.length+1}`,p:[]};secs.push(cur)}
+    count++;
+    const ss=sents(b);const n=ss.length>5?2:1;
+    const sc=ss.map((x,i)=>{const w=toks(x);return{i,s:w.reduce((a,v)=>a+freq[v]/max,0)/Math.sqrt(Math.max(4,w.length))+(i===0?.15:0)}});
+    const top=new Set(ss.length>1||b.split(/\s+/).length>12?sc.sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.i):[]);
+    let html=ss.map((x,i)=>{let e=esc(x);
+      e=e.replace(/\b([a-z][a-z]{10,})\b/g,(m,w)=>{const l=w.toLowerCase();if(cand.includes(l)&&!used.has(l)){used.add(l);return `{{${w}}}`}return w});
+      return top.has(i)?`[[${e}]]`:e}).join(' ');
+    cur.p.push(html)}
+  return secs.filter(s=>s.p.length)}
+$('#useSrc').onclick=()=>{const raw=$('#src').value.trim();
+  if(raw.split(/\s+/).length<60){$('#srcOut').textContent='Paste at least a few paragraphs (60+ words).';return}
+  const data=analyze(raw),n=data.reduce((a,s)=>a+s.p.length,0);
+  render(data,$('#srcTitle').value.trim()||'Your article','Key sentences and difficult words were picked automatically.','pasted');
+  $('#srcOut').textContent=`Loaded ${n} paragraphs.`;log('load','pasted');$('#title').scrollIntoView({behavior:'smooth'})};
+$('#useSample').onclick=()=>{render(ART,'The Heat Island Under Your Feet','Why cities run hotter than the countryside around them, and what they can do about it.','sample');$('#srcOut').textContent='Sample article loaded.'};
+render(ART,'The Heat Island Under Your Feet','Why cities run hotter than the countryside around them, and what they can do about it.','sample');
+['scroll','pointermove','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>lastInput=Date.now(),{passive:true}));
+
+// trail
+const trail=$('#trail'),view=$('#view');
+function layout(){const a=art.getBoundingClientRect(),top=a.top+scrollY,H=art.offsetHeight;
+  trail.querySelectorAll('i').forEach(x=>x.remove());
+  segs=els.map((e,i)=>{const r=e.getBoundingClientRect(),s=document.createElement('i');s.style.top=((r.top+scrollY-top)/H*100)+'%';s.style.height=(r.height/H*100)+'%';s.title=DATA[P[i].sec].h||'Section '+(P[i].sec+1);trail.insertBefore(s,view);return s});
+  trail.dataset.top=top;trail.dataset.h=H;paintView()}
+function paintView(){const top=+trail.dataset.top,H=+trail.dataset.h;const a=Math.max(0,(scrollY-top)/H),b=Math.min(1,(scrollY+innerHeight-top)/H);
+  view.style.display=b<=0||a>=1?'none':'block';view.style.top=(Math.max(0,a)*100)+'%';view.style.height=(Math.max(.02,b-Math.max(0,a))*100)+'%'}
+trail.onclick=e=>{const r=trail.getBoundingClientRect(),f=(e.clientY-r.top)/r.height;scrollTo({top:+trail.dataset.top+f*+trail.dataset.h-innerHeight*.4,behavior:'smooth'})};
+new ResizeObserver(layout).observe(art);addEventListener('scroll',paintView,{passive:true});
+
+const ratio=i=>{const p=P[i];return p.dwell/(p.words/base*60*p.diff)};
+const status=i=>!P[i].seen&&P[i].dwell<.3?'':ratio(i)>=.75?'read':ratio(i)>=.4?'part':'skim';
+function log(type,val){switches.push({t:+((Date.now()-t0)/1000).toFixed(1),type,val})}
+
+document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>setZoom(+b.dataset.z,'user'));
+art.addEventListener('click',e=>{if(zoom===1){const p=e.target.closest('article p');if(p&&!e.target.closest('.term'))p.classList.toggle('open')}
+  if(zoom===2){const h=e.target.closest('h2');if(h){const si=[...art.querySelectorAll('h2')].indexOf(h);setZoom(0,'outline');const i=P.findIndex(p=>p.sec===si);if(i>=0)els[i].scrollIntoView({block:'center'})}}});
+document.querySelectorAll('.goals button').forEach(b=>b.onclick=()=>{goal=b.dataset.g;document.querySelectorAll('.goals button').forEach(x=>x.setAttribute('aria-checked',x===b));
+  $('#goalOut').textContent=GOALS[goal].note;try{localStorage.setItem('ar-goal',goal)}catch(e){}log('goal',goal)});
+try{const g=localStorage.getItem('ar-goal');if(GOALS[g])document.querySelector(`.goals [data-g="${g}"]`).click()}catch(e){}
+// main loop
+let last=performance.now();
+setInterval(()=>{const now=performance.now(),dt=(now-last)/1000;last=now;
+  const active=!document.hidden&&Date.now()-lastInput<15000;
+  if(active&&inZone.size&&zoom===0)inZone.forEach(i=>P[i].dwell+=dt/inZone.size);
+  samples.push([now,scrollY]);while(samples.length&&now-samples[0][0]>5000)samples.shift();
+  const span=(now-samples[0][0])/1000,dist=Math.abs(scrollY-samples[0][1]);
+  const wpp=P.reduce((a,p)=>a+p.words,0)/art.offsetHeight;
+  live=span>.5?dist/span*wpp*60:0;
+  const raw=active?Math.min(1,Math.max(0,(live/base-1.4)/2)):0;
+  k+=(raw-k)*.12;
+  const eff=over==='skim'?1:over==='close'?0:k;
+  root.style.setProperty('--k',eff.toFixed(3));root.style.setProperty('--c',Math.max(0,1-eff*3).toFixed(3));
+  const nm=eff>.5?'skim':eff<.3?'close':mode;
+  if(nm!==mode){mode=nm;log('mode',mode)}
+  $('#modeLbl').textContent=zoom?'Overview (paused)':(mode==='skim'?'Skimming':'Reading closely')+(over!=='auto'?' (manual)':'');
+  // mixed initiative: suggest zoom when skimming persists
+  const thr=goal?GOALS[goal].zoomAt:.8;
+  skimFor=(over==='auto'&&zoom===0&&thr!==null&&eff>thr)?skimFor+dt:0;
+  const free=!$('#toast').classList.contains('on')&&Date.now()-lastToast>40000;
+  if(skimFor>3&&free){skimFor=0;log('suggest','key points');toast("Looks like you're skimming. Switch to the Key points view?",[['Show key points',()=>setZoom(1,'suggestion')],['Not now',()=>log('suggest','declined')]])}
+  // goal mismatch: study goal but a whole section was skimmed
+  if(goal&&GOALS[goal].nudge&&zoom===0&&!$('#toast').classList.contains('on'))DATA.forEach((s,si)=>{if(nudged.has(si))return;const ids=P.map((p,i)=>p.sec===si?i:-1).filter(i=>i>=0);if(!ids.length)return;
+    if(ids.every(i=>P[i].seen&&!inZone.has(i))&&els[ids[ids.length-1]].getBoundingClientRect().bottom<innerHeight*.25){nudged.add(si);
+      if(ids.filter(i=>status(i)==='skim').length*2>ids.length&&!$('#toast').classList.contains('on')){const h=plain(s.h||'Section '+(si+1));log('nudge',h);
+        toast(`You said you're studying, but you skimmed "${h}".`,[['Go back',()=>{jump(ids[0]);log('nudge','went back')}],['Later',()=>log('nudge','later')]])}}});
+  $('#pill').classList.toggle('skim',mode==='skim');$('#meter').style.width=(eff*100)+'%';
+  segs.forEach((s,i)=>s.className=status(i));
+  if($('#dbg').style.display==='block'){$('#dB').textContent=base+' wpm';$('#dW').textContent=Math.round(live)+' wpm';$('#dI').textContent=eff.toFixed(2);$('#dM').textContent=mode+(over!=='auto'?' (manual)':'');$('#dZ').textContent=[...inZone].map(i=>'¶'+(i+1)+' '+ratio(i).toFixed(2)).join(', ')||'none';$('#dS').textContent=switches.filter(s=>s.type==='mode').length}
+},250);
+
+// debug panel
+$('#dbgBtn').onclick=()=>{const d=$('#dbg'),o=d.style.display!=='block';d.style.display=o?'block':'none';$('#dbgBtn').setAttribute('aria-expanded',o)};
+const logJSON=()=>JSON.stringify({source:SRC,goal,baselineWpm:base,seconds:Math.round((Date.now()-t0)/1000),paragraphs:P.map((p,i)=>({n:i+1,section:DATA[p.sec].h||'Section '+(p.sec+1),words:p.words,dwellSec:+p.dwell.toFixed(1),ratio:+ratio(i).toFixed(2),status:status(i)||'unseen'})),events:switches},null,1);
+$('#copy').onclick=async()=>{const t=logJSON(),box=$('#logBox');box.value=t;box.style.display='block';try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch(e){box.select();$('#copy').textContent='Select and copy below'}};
+$('#reset').onclick=()=>{P.forEach(p=>{p.dwell=0;p.seen=false});switches=[];t0=Date.now();k=0;nudged.clear();$('#recap').style.display='none'};
+
+// recap
+$('#finish').onclick=()=>{const st=P.map((_,i)=>status(i));const c=x=>st.filter(s=>s===x).length;
+  const secs=DATA.map((s,si)=>({h:s.h||'Section '+(si+1),si,bad:P.map((p,i)=>p.sec===si&&st[i]!=='read'&&st[i]!=='part'?i:-1).filter(i=>i>=0)})).filter(s=>s.bad.length);
+  const m=Math.round((Date.now()-t0)/60000);
+  if(zoom!==0)setZoom(0,'finish');
+  $('#recap').innerHTML=`<h3>Your reading trail</h3><div class="stats"><div><b>${c('read')+c('part')}</b>paragraphs read</div><div><b>${c('skim')}</b>skimmed</div><div><b>${c('')}</b>not seen</div></div>`+
+   (secs.length?`<p class="ui">You moved quickly through these sections. Want to revisit them?</p>`+secs.map(s=>`<div class="rev"><span>${s.h}</span><button class="ghost" data-j="${s.bad[0]}">Revisit</button></div>`).join(''):`<p class="ui">You read every section closely. Nice work.</p>`)+
+   (goal?`<p class="ui">Your goal: ${GOALS[goal].label}.${goal==='study'&&secs.length?' Some sections were skimmed, which may not match it.':''}</p>`:'')+
+   `<p class="note">About ${m||'<1'} min of reading. Baseline ${base} wpm.</p>`;
+  $('#recap').style.display='block';log('finish','');$('#recap').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#recap').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b)return;jump(+b.dataset.j);log('revisit',b.dataset.j)});
+
+ready=true;layout();
+}
+</script>
+</body>
+</html>
