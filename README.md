@@ -70,7 +70,7 @@ ReAdapt uses two signals:
 
 Key sentences come from frequency-based extractive summarization: sentences that use the article's most frequent content words score highest, with a small bonus for a paragraph's first sentence. No AI model is used. This could be a next possible step, since frequency doesn't always mean key words.
 
-The thresholds (2.×, 0.40, 0.75) were chosen by hand and are being validated in a pilot study.
+The thresholds (2.×, 0.40, 0.75) were chosen by hand.
 
 ## Limitations
 
