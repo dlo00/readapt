@@ -66,11 +66,11 @@ readapt/
 ReAdapt uses two signals:
 
 - **Paragraph labels (trail and recap).** Each paragraph's expected time = words ÷ reading speed × 60 × a difficulty factor (0.85–1.35, from word and sentence length). Time in the reading zone ÷ expected time: 0.75 or more = read, 0.40–0.75 = partly read, under 0.40 = skimmed. Time stops counting when the tab is hidden or after 15 s without input.
-- **Live skimming (highlights and suggestions).** Scroll distance over the last 5 s × words per pixel gives your pace in words per minute. Skim intensity = (pace ÷ reading speed − 1.4) ÷ 2, clamped to 0–1, then smoothed over about 2 s. So skimming starts above 1.4× your reading speed and is at full strength at 3.4×.
+- **Live skimming (highlights and suggestions).** Scroll distance over the last 12 s × words per pixel gives your pace in words per minute. Skim intensity = (pace ÷ reading speed − 2) ÷ 2, clamped to 0–1, then smoothed over about 2 s. So skimming starts above 2× your reading speed and is at full strength at 4×.
 
 Key sentences come from frequency-based extractive summarization: sentences that use the article's most frequent content words score highest, with a small bonus for a paragraph's first sentence. No AI model is used. This could be a next possible step, since frequency doesn't always mean key words.
 
-The thresholds (1.4×, 0.40, 0.75) were chosen by hand and are being validated in a pilot study.
+The thresholds (2.×, 0.40, 0.75) were chosen by hand and are being validated in a pilot study.
 
 ## Limitations
 

@@ -222,12 +222,12 @@ const timer = setInterval(() => {
   const now = performance.now(), dt = (now - last) / 1000; last = now;
   const active = !document.hidden && Date.now() - lastInput < 15000;
   if (active && inZone.size) inZone.forEach(i => P[i].dwell += dt / inZone.size);
-  samples.push([now, scrollY]); while (samples.length && now - samples[0][0] > 5000) samples.shift();
+  samples.push([now, scrollY]); while (samples.length && now - samples[0][0] > 12000) samples.shift();
   const span = (now - samples[0][0]) / 1000, dist = Math.abs(scrollY - samples[0][1]);
   const wpp = P.reduce((a, p) => a + p.words, 0) / tH;
   live = span > .5 ? dist / span * wpp * 60 : 0;
-  const raw = active ? Math.min(1, Math.max(0, (live / base - 1.4) / 2)) : 0;
-  k += (raw - k) * .12;
+  const raw = active ? Math.min(1, Math.max(0, (live / base - 2) / 2)) : 0;
+  k += (raw - k) * .07;
   const eff = over === 'skim' ? 1 : over === 'close' ? 0 : k;
   paint(eff);
   const nm = eff > .5 ? 'skim' : eff < .3 ? 'close' : mode; if (nm !== mode) { mode = nm; L('mode', mode); }
@@ -237,7 +237,7 @@ const timer = setInterval(() => {
   const free = !toastEl.classList.contains('on') && Date.now() - lastToast > 40000;
   const thr = goal ? GOALS[goal].zoomAt : .8;
   skimFor = (over === 'auto' && panel !== 'key' && thr !== null && eff > thr) ? skimFor + dt : 0;
-  if (skimFor > 3 && free) { skimFor = 0; L('suggest', 'key points'); toast("Looks like you're skimming. Open the key points?", [['Open key points', () => openPanel('key', 'suggestion')], ['Not now', () => L('suggest', 'declined')]]); }
+  if (skimFor > 5 && free) { skimFor = 0; L('suggest', 'key points'); toast("Looks like you're skimming. Open the key points?", [['Open key points', () => openPanel('key', 'suggestion')], ['Not now', () => L('suggest', 'declined')]]); }
   if (goal && GOALS[goal].nudge && free) SECS.forEach(sn => {
     if (nudged.has(sn) || toastEl.classList.contains('on')) return;
     const ids = P.map((p, i) => p.sec === sn ? i : -1).filter(i => i >= 0);
